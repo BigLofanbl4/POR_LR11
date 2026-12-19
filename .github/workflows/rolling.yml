@@ -1,0 +1,37 @@
+name: Laboratory 11 Rolling Update
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rolling:
+    name: Swarm x${{ matrix.batch }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        batch: [2, 1]
+    env:
+      PARALLELISM: ${{ matrix.batch }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Prepare images and Swarm
+        run: |
+          docker build --build-arg VERSION=v1 -t lab11:v1 .
+          docker build --build-arg VERSION=v2 -t lab11:v2 .
+          ip=$(hostname -I | cut -d" " -f1)
+          docker swarm init --advertise-addr "$ip" >/dev/null
+      - name: Deploy v1
+        run: |
+          docker stack deploy --resolve-image never -c docker-compose.yml lab11
+          python3 rollout.py ready
+      - name: Rolling update and smoke test
+        run: python3 -u rollout.py update
+      - name: Final replicas
+        if: always()
+        run: |
+          docker service ls
+          docker service ps lab11_web --no-trunc

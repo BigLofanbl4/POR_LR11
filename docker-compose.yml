@@ -1,0 +1,19 @@
+version: "3.8"
+services:
+  web:
+    image: lab11:v1
+    ports:
+      - "8080:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 2s
+      timeout: 1s
+      retries: 3
+    deploy:
+      replicas: 3
+      update_config:
+        parallelism: ${PARALLELISM:-2}
+        delay: 5s
+        order: start-first
+        monitor: 10s
+        failure_action: rollback
